@@ -2,8 +2,8 @@
 // tilt toward the viewer. Arcs grow in on mount and when values change.
 import { Canvas, useFrame } from '@react-three/fiber';
 import { useIsFocused } from 'expo-router';
-import { useMemo, useRef, useState } from 'react';
-import { View } from 'react-native';
+import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react';
+import { Platform, View } from 'react-native';
 import { useReducedMotion } from 'react-native-reanimated';
 import * as THREE from 'three';
 
@@ -93,12 +93,46 @@ function Stack({ rings, animate }: { rings: RingSpec[]; animate: boolean }) {
   );
 }
 
-export function Rings3D({ rings, height = 260 }: { rings: RingSpec[]; height?: number }) {
+// In a browser, the page itself is shown with false (so nothing renders while the tab or app is in the background).
+function usePageVisible() {
+  const [visible, setVisible] = useState(() => typeof document === 'undefined' || document.visibilityState !== 'hidden');
+  useEffect(() => {
+    if (typeof document === 'undefined') return;
+    const on = () => setVisible(document.visibilityState !== 'hidden');
+    document.addEventListener('visibilitychange', on);
+    return () => document.removeEventListener('visibilitychange', on);
+  }, []);
+  return visible;
+}
+
+const WEB = Platform.OS === 'web';
+
+/**
+ * On the web (and above all in iPhone browsers such as Brave), a full-resolution WebGL canvas that redraws 60 times a second
+ * uses enough memory that the browser can throw the page away and reload it. So on the web the canvas is drawn at a lower
+ * pixel ratio without multisampling, stops while the page is hidden, and if the browser takes the 3D context away anyway
+ * it is swapped for `fallback` (the flat rings) instead of leaving a blank or crashing page.
+ */
+export function Rings3D({ rings, height = 260, fallback }: { rings: RingSpec[]; height?: number; fallback?: ReactNode }) {
   const reduce = useReducedMotion();
   const focused = useIsFocused();
+  const visible = usePageVisible();
+  const [lost, setLost] = useState(false);
+  if (lost && fallback) return <>{fallback}</>;
+  const run = focused && visible;
   return (
     <View style={{ height, width: '100%' }} pointerEvents="none">
-      <Canvas frameloop={focused ? 'always' : 'never'} camera={{ position: [0, 0, 3.5], fov: 42 }} gl={{ antialias: true }} style={{ flex: 1 }}>
+      <Canvas
+        frameloop={run ? 'always' : 'never'}
+        dpr={WEB ? [1, 1.5] : undefined}
+        camera={{ position: [0, 0, 3.5], fov: 42 }}
+        gl={WEB ? { antialias: false, powerPreference: 'low-power', alpha: true } : { antialias: true }}
+        onCreated={({ gl }) => {
+          const el = (gl as unknown as { domElement?: HTMLCanvasElement }).domElement;
+          if (WEB && el?.addEventListener) el.addEventListener('webglcontextlost', (e) => { e.preventDefault(); setLost(true); }, { once: true });
+        }}
+        style={{ flex: 1 }}
+      >
         <ambientLight intensity={0.5} />
         <directionalLight position={[1.5, 2, 3]} intensity={2} />
         <pointLight position={[-2, -1, 2]} intensity={4} distance={6} color="#3FA9FF" />

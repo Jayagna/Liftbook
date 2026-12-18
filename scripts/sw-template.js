@@ -9,7 +9,7 @@ const SHELL = `${BASE}/index.html`;
 
 self.addEventListener('install', (event) => {
   // Every file of this version is stored before it counts as installed, so offline never gets half an app.
-  // A new version takes over as soon as it is fully stored; the page then reloads once into it.
+  // A new version takes over as soon as it is fully stored; an open page switches to it the next time it is put away.
   event.waitUntil(caches.open(CACHE).then((cache) => cache.addAll(FILES.map((f) => new Request(`${BASE}/${f}`, { cache: 'reload' })))).then(() => self.skipWaiting()));
 });
 

@@ -35,19 +35,20 @@ export function TodayRingsWidget({ s, index }: { s: Summary; index: number }) {
   ];
   const L = useLayout();
   const side = !L.compact;
+  const flat = (
+    <View style={styles.flat}>
+      <Ring size={230} stroke={16} progress={kcalP} tint={color.lime}>
+        <Ring size={184} stroke={14} progress={proP} tint={color.protein}>
+          <Ring size={142} stroke={12} progress={waterP} tint={color.water} />
+        </Ring>
+      </Ring>
+    </View>
+  );
   const ring = (
     <View style={side ? { width: 300 } : undefined}>
       {use3d ? (
-        <Rings3D height={side ? 290 : 270} rings={[{ progress: kcalP, color: color.lime }, { progress: proP, color: color.protein }, { progress: waterP, color: color.water }]} />
-      ) : (
-        <View style={styles.flat}>
-          <Ring size={230} stroke={16} progress={kcalP} tint={color.lime}>
-            <Ring size={184} stroke={14} progress={proP} tint={color.protein}>
-              <Ring size={142} stroke={12} progress={waterP} tint={color.water} />
-            </Ring>
-          </Ring>
-        </View>
-      )}
+        <Rings3D height={side ? 290 : 270} fallback={flat} rings={[{ progress: kcalP, color: color.lime }, { progress: proP, color: color.protein }, { progress: waterP, color: color.water }]} />
+      ) : flat}
       <View style={styles.center} pointerEvents="none">
         <CountUp value={Math.abs(left)} style={styles.big} />
         <View style={styles.pill}><T v="label" style={{ color: left >= 0 ? color.text : color.danger }}>{left >= 0 ? 'kcal left' : 'kcal over'}</T></View>

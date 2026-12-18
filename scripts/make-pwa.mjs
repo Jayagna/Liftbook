@@ -51,11 +51,15 @@ const head = `
           navigator.serviceWorker.register('${base}/sw.js', { scope: '${base}/', updateViaCache: 'none' })
             .then(function (r) { r.update().catch(function () {}); }).catch(function () {});
         });
-        // When a newer version has just taken over, reload once so the screen shows it. Logged data is kept.
-        var hadController = !!navigator.serviceWorker.controller, reloaded = false;
+        // When a newer version has taken over, switch to it the next time the app is put away, never while it is in use,
+        // so the screen does not reload under the user's finger. Logged data is kept either way.
+        var hadController = !!navigator.serviceWorker.controller, pending = false;
         navigator.serviceWorker.addEventListener('controllerchange', function () {
-          if (!hadController || reloaded) return;
-          reloaded = true; location.reload();
+          if (!hadController || pending) return;
+          pending = true;
+          document.addEventListener('visibilitychange', function () {
+            if (document.visibilityState === 'hidden') setTimeout(function () { location.reload(); }, 300);
+          });
         });
       }
       // Asks the browser not to clear this site's storage when the phone runs low on space.
